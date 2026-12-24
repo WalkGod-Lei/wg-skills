@@ -14,6 +14,7 @@ WG 是 WalkGod 的缩写。这里是 WalkGod 个人 AI 系统中公开使用的�
 | **wg-cognitive-decomposition-coach** | `wg-cognitive-decomposition-coach/` | 先建立完整分析与训练路线两层地图，再用开放问题主动引导用户发现认知盲区 | v1.2.0 |
 | **wg-douyin-effect-archive** | `wg-douyin-effect-archive/` | 通过像塑 MCP 只读归档完整工程与美颜参数到 Obsidian，独立分析传播原因并经用户讨论确认定稿 | 初版 |
 | **wg-xiangsu-icon** | `wg-xiangsu-icon/` | 制作像塑特效图标，文字能帮助观众理解效果或玩法时就加上，核验上传规格后保存到桌面 | 已更新 |
+| **[wg-video-creator](./wg-video-creator)** | `wg-video-creator/` | 从创意、分镜到渲染和验收，交付可播放的 MP4 视频 | 初版 |
 | **obsidian-research-daily-close** | `obsidian-research-daily-close/` | 日终整合科研记录，同步 Obsidian 中的研究状态，并维护下次组会前任务 | 初版 |
 | **obsidian-lab-archive** | `obsidian-lab-archive/` | 将实验数据和配图按日归档到 Obsidian，同日追加，并单独保存待执行的硬件改版建议 | 初版 |
 
@@ -119,6 +120,37 @@ tar xz --strip-components=2 -C ~/.codex/skills/wg-xiangsu-icon wg-skills-main/wg
 - 默认建议512×512高质量JPG；按当前已知上传限制，宽高均不超过1280像素、文件小于2,000,000字节，新要求以用户提供的实际入口要求为准。
 - 原图保留在工作区，另存可上传文件到实际桌面；交付前检查最终文件的真实尺寸、格式、体积；纯画面版核对无文字，含字版逐字核对文案及缩略图可读性。
 - 本地核验不代表平台已接收，不自动上传、提交审核或发布。
+
+### 自主视频创作 Skill
+
+给出主题、参考视频、图片、产品或创意，`wg-video-creator` 会根据用途选择制作方式，完成剧本、分镜、镜头运动、动画、声音设计与合成。交付前检查实际渲染画面，修复发现的问题，输出可播放的 MP4，按需提供源码和工程文件。实际效果取决于当前环境可用的工具和素材。
+
+**在 Codex 或 QoderWork 对话中安装**
+
+~~~
+请从 https://github.com/WalkGod-Lei/wg-skills 安装 wg-video-creator Skill。
+将仓库中的 wg-video-creator/ 目录复制到当前工具的个人技能目录下，保留目录名，并验证 SKILL.md 和 agents/openai.yaml 均存在。
+~~~
+
+**命令行一键安装（Bash，默认安装到 Codex）**
+
+~~~bash
+dest="$HOME/.codex/skills/wg-video-creator"
+mkdir -p "$dest" && \
+curl -fsSL https://github.com/WalkGod-Lei/wg-skills/archive/refs/heads/main.tar.gz | \
+tar xz --strip-components=2 -C "$dest" wg-skills-main/wg-video-creator && \
+test -s "$dest/SKILL.md" && test -s "$dest/agents/openai.yaml"
+~~~
+
+使用 QoderWork 时，将第一行的安装路径改为 `$HOME/.qoderworkcn/skills/wg-video-creator`。
+
+**在 Codex 中手动调用**
+
+新对话中单独发送 `$wg-video-creator` 即可进入创作模式，也可以同时给出任务。
+
+~~~
+$wg-video-creator 制作一支 15 秒的竖屏科幻短片。镜头从雪地升向极光，最后让极光倒映在宇航员的面罩上。请交付 MP4。
+~~~
 
 ### Obsidian 科研日终同步 Skill
 
