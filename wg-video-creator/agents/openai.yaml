@@ -1,0 +1,6 @@
+interface:
+  display_name: "wg-video-creator"
+  short_description: "自主完成创意构思、分镜设计、动画制作、声音设计和成片验收，交付 MP4 视频"
+  default_prompt: "请使用 $wg-video-creator 进入自主视频创作模式，等待我的创作任务。"
+policy:
+  allow_implicit_invocation: false
