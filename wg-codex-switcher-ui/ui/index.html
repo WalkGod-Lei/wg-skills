@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Codex Switcher</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Plan A · Warm Paper & Ink Instrument Tokens */
+    --shell-bg: #f3f1eb;
+    --shell-border: #201e26;
+    --surface-screen: #fffdf7;
+    --surface-card: #faf8f2;
+    --surface-inset: #ebe8df;
+    --surface-hover: #f5f2e9;
+
+    --ink-1: #1c1924;
+    --ink-2: #575361;
+    --ink-3: #8a8594;
+
+    --line-strong: #23202b;
+    --line-mid: #d7d3c8;
+    --line-soft: #e6e3da;
+
+    --good: #05835e;
+    --good-bg: #e7f6f0;
+    --good-line: #a7dfc9;
+    --amber: #b45309;
+    --amber-bg: #fdf3dc;
+    --amber-line: #eccb82;
+    --danger: #b91c1c;
+    --danger-bg: #fcebeb;
+    --danger-line: #f1b7b7;
+
+    --key-bg: #fffdf7;
+    --key-border: #25222e;
+    --key-lip: #d2cec2;
+    --key-primary-bg: #1e1b26;
+    --key-primary-fg: #fffdf7;
+    --key-primary-lip: #09080c;
+
+    --dot-grid: radial-gradient(rgba(35, 32, 43, 0.07) 1px, transparent 1px);
+    --meter-track: #e6e2d7;
+    --meter-tick: rgba(255, 253, 247, 0.72);
+    --meter-fill-5h: #05835e;
+    --meter-fill-wk: #1c1924;
+    --meter-fill-low: #c27803;
+
+    --switch-track-off: #d7d3c8;
+    --switch-track-on: #1c1924;
+    --switch-knob: #fffdf7;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--shell-bg);
+    color: var(--ink-1);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  /* Fixed Instrument Chassis (396 x 548) */
+  .device {
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    background: var(--shell-bg);
+    border: 1.5px solid var(--shell-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -2px 0 rgba(32, 30, 38, 0.08);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Top Hardware Bar (draggable empty area) */
+  .device-head {
+    height: 38px;
+    padding: 0 2px 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    cursor: grab;
+  }
+  .device-head:active { cursor: grabbing; }
+
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--surface-inset);
+    border: 1px solid var(--line-mid);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .brand-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+  }
+  .brand-led-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+  .led-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--good);
+    flex-shrink: 0;
+  }
+  .led-dot.busy {
+    background: var(--amber);
+  }
+  .led-dot.err {
+    background: var(--danger);
+  }
+
+  /* 3-way Physical Nav Rail */
+  .nav-rail {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface-inset);
+    border: 1px solid var(--line-mid);
+    gap: 2px;
+    cursor: default;
+  }
+  .nav-tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 140ms var(--ease-snap), color 140ms var(--ease-snap);
+  }
+  .nav-tab:hover { color: var(--ink-1); }
+  .nav-tab.is-active {
+    background: var(--ink-1);
+    color: #fffdf7;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+
+  /* Error Banner */
+  .error-banner {
+    border-radius: 10px;
+    padding: 8px 10px;
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-line);
+    color: var(--danger);
+    font-size: 11.5px;
+    line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .error-close {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--danger);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .error-close:hover { background: rgba(185, 28, 28, 0.1); }
+
+  /* Main Fixed Stage */
+  .device-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  /* Custom refined thin scrollbar when list exceeds viewport */
+  .scroll-area {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 1px;
+  }
+  .scroll-area::-webkit-scrollbar { width: 5px; }
+  .scroll-area::-webkit-scrollbar-track { background: transparent; }
+  .scroll-area::-webkit-scrollbar-thumb {
+    background: var(--line-mid);
+    border-radius: 99px;
+  }
+  .scroll-area::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+  /* Tactile Keycap System (Hitbox decoupled from .cap visual) */
+  .keybox {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: stretch;
+    font-family: inherit;
+    position: relative;
+    outline: none;
+  }
+  .keybox:disabled {
+    cursor: not-allowed;
+    opacity: 0.58;
+  }
+  .keybox .cap {
+    pointer-events: none;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 11px;
+    height: 31px;
+    border-radius: 8px;
+    background: var(--key-bg);
+    border: 1px solid var(--key-border);
+    color: var(--ink-1);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: 0 2px 0 var(--key-lip), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    transform: translateY(0);
+    transition: transform 75ms var(--ease-snap), box-shadow 75ms var(--ease-snap), border-color 120ms, background 120ms;
+    white-space: nowrap;
+  }
+  .keybox:not(:disabled):hover .cap { border-color: var(--ink-1); }
+  .keybox:not(:disabled):active .cap {
+    transform: translateY(1.5px);
+    box-shadow: 0 0.5px 0 var(--key-lip);
+  }
+  .keybox.primary .cap {
+    background: var(--key-primary-bg);
+    color: var(--key-primary-fg);
+    border-color: transparent;
+    box-shadow: 0 2px 0 var(--key-primary-lip), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  .keybox.primary:not(:disabled):active .cap {
+    box-shadow: 0 0.5px 0 var(--key-primary-lip);
+  }
+  .keybox.subtle .cap {
+    height: 27px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    border-color: var(--line-mid);
+    box-shadow: 0 1.5px 0 var(--key-lip);
+  }
+  .keybox.icon-only .cap {
+    width: 29px;
+    height: 29px;
+    padding: 0;
+    border-color: var(--line-mid);
+    color: var(--ink-2);
+    box-shadow: 0 1.5px 0 var(--key-lip);
+  }
+  .keybox.icon-only:not(:disabled):hover .cap { color: var(--ink-1); }
+  .keybox.icon-only.is-pinned .cap {
+    background: var(--ink-1);
+    color: #fffdf7;
+    border-color: var(--ink-1);
+  }
+  .keybox.danger:not(:disabled):hover .cap,
+  .keybox.danger-solid .cap {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+  .keybox.block { width: 100%; }
+  .keybox.block .cap { height: 37px; font-size: 12.5px; }
+
+  /* HERO ACTIVE CARD */
+  .hero-screen {
+    border-radius: 12px;
+    background: var(--surface-screen);
+    background-image: var(--dot-grid);
+    background-size: 6px 6px;
+    border: 1.5px solid var(--line-strong);
+    padding: 13px 13px 11px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    flex-shrink: 0;
+  }
+  .hero-screen::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--good) 0%, var(--good) 42%, transparent 100%);
+  }
+
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .acct-ident {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .avatar-chip {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--ink-1);
+    color: var(--surface-screen);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .avatar-chip.standby {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    background: var(--surface-inset);
+    color: var(--ink-2);
+    border: 1px solid var(--line-mid);
+  }
+  .acct-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .acct-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .acct-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acct-email {
+    font-size: 11px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .plan-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    line-height: 1.2;
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+  .plan-tag.plus {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid var(--amber-line);
+  }
+  .plan-tag.pro {
+    background: var(--ink-1);
+    color: #fffdf7;
+  }
+  .plan-tag.go, .plan-tag.free {
+    background: var(--surface-inset);
+    color: var(--ink-2);
+    border: 1px solid var(--line-mid);
+  }
+
+  .active-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--good-bg);
+    color: var(--good);
+    border: 1px solid var(--good-line);
+    flex-shrink: 0;
+  }
+
+  /* Precision Meter Panel */
+  .meters {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 10px 11px;
+    border-radius: 8px;
+    background: var(--surface-card);
+    border: 1px solid var(--line-soft);
+  }
+  .meter-row { display: flex; flex-direction: column; gap: 5px; }
+  .meter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .meter-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .meter-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .meter-val {
+    font-family: var(--font-mono);
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    min-width: 48px;
+    text-align: right;
+    color: var(--ink-1);
+  }
+  .meter-val .unit {
+    font-size: 10.5px;
+    font-weight: 600;
+    opacity: 0.65;
+    margin-left: 1px;
+  }
+
+  .meter-track {
+    height: 9px;
+    border-radius: 4px;
+    background: var(--meter-track);
+    overflow: hidden;
+    position: relative;
+  }
+  .meter-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--meter-fill-5h);
+    transition: width 280ms var(--ease-snap);
+  }
+  .meter-fill.weekly { background: var(--meter-fill-wk); }
+  .meter-fill.low { background: var(--meter-fill-low); }
+  .meter-track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 19px,
+      var(--meter-tick) 19px,
+      var(--meter-tick) 20.5px
+    );
+    pointer-events: none;
+  }
+
+  .hero-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11px;
+    color: var(--ink-3);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--ink-2);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  /* Section Bar */
+  .section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    flex-shrink: 0;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .section-hint { font-size: 11px; color: var(--ink-3); }
+
+  /* Standby Account Card */
+  .standby-card {
+    border-radius: 12px;
+    background: var(--surface-card);
+    border: 1px solid var(--line-mid);
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: border-color 140ms;
+    flex-shrink: 0;
+  }
+  .standby-card:hover { border-color: var(--line-strong); }
+  .standby-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .compact-meters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .compact-meter {
+    background: var(--surface-inset);
+    border-radius: 7px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .compact-meter-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+  .compact-meter-label { color: var(--ink-3); font-weight: 500; }
+  .compact-meter-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-1);
+  }
+  .compact-track {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--meter-track);
+    overflow: hidden;
+  }
+  .compact-track .meter-fill { height: 100%; border-radius: 3px; }
+  .compact-reset {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-3);
+  }
+
+  /* Inline confirmation drawer (zero native alert/confirm) */
+  .inline-confirm {
+    border-radius: 8px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-line);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--ink-1);
+  }
+  .inline-confirm.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-line);
+  }
+  .inline-confirm-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .sub-summary {
+    margin-top: auto;
+    border-radius: 10px;
+    padding: 8px 11px;
+    background: var(--surface-inset);
+    border: 1px solid var(--line-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink-2);
+    flex-shrink: 0;
+  }
+
+  /* ACCOUNTS VIEW */
+  .accounts-panel {
+    border-radius: 12px;
+    background: var(--surface-screen);
+    border: 1px solid var(--line-mid);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .acct-row-wrap {
+    border-bottom: 1px solid var(--line-soft);
+    transition: background 120ms;
+  }
+  .acct-row-wrap:last-child { border-bottom: none; }
+  .acct-row-wrap.is-drag-over {
+    background: var(--amber-bg);
+    outline: 1.5px dashed var(--amber);
+    outline-offset: -2px;
+  }
+  .acct-row-wrap.is-dragging { opacity: 0.45; }
+
+  .acct-row {
+    padding: 11px 11px 11px 9px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .acct-row-wrap:hover { background: var(--surface-hover); }
+
+  .drag-grip {
+    width: 16px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-3);
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  .drag-grip:active { cursor: grabbing; }
+  .acct-row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .acct-row-sub {
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acct-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .current-lock {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--good);
+    padding: 0 7px;
+    height: 29px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: var(--good-bg);
+    border: 1px solid var(--good-line);
+  }
+
+  .inline-edit-row {
+    padding: 0 11px 10px 33px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .note-input {
+    flex: 1;
+    min-width: 0;
+    height: 29px;
+    border-radius: 7px;
+    border: 1.5px solid var(--ink-1);
+    background: var(--surface-screen);
+    color: var(--ink-1);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 0 9px;
+    outline: none;
+    user-select: text;
+  }
+
+  .actions-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .action-card-hint {
+    font-size: 11px;
+    color: var(--ink-3);
+    padding: 0 4px;
+    line-height: 1.45;
+  }
+  .adding-banner {
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--ink-1);
+  }
+
+  .isolation-note {
+    margin-top: auto;
+    border-radius: 10px;
+    padding: 9px 11px;
+    background: var(--surface-inset);
+    border: 1px dashed var(--line-mid);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    flex-shrink: 0;
+  }
+
+  /* SETTINGS VIEW */
+  .settings-group {
+    border-radius: 12px;
+    background: var(--surface-screen);
+    border: 1px solid var(--line-mid);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .setting-row {
+    padding: 8.5px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .setting-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-1);
+    line-height: 1.3;
+  }
+  .setting-desc {
+    font-size: 10.5px;
+    color: var(--ink-3);
+    line-height: 1.35;
+  }
+
+  .toggle-btn {
+    appearance: none;
+    border: none;
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--switch-track-off);
+    padding: 2px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    transition: background 150ms var(--ease-snap);
+  }
+  .toggle-btn.is-on { background: var(--switch-track-on); }
+  .toggle-knob {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--switch-knob);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transform: translateX(0);
+    transition: transform 160ms var(--ease-snap);
+  }
+  .toggle-btn.is-on .toggle-knob { transform: translateX(16px); }
+
+  .mini-seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--surface-inset);
+    border: 1px solid var(--line-mid);
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .mini-seg-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .mini-seg-item.active {
+    background: var(--ink-1);
+    color: #fffdf7;
+  }
+
+  /* BOTTOM HARDWARE DOCK */
+  .device-dock {
+    height: 40px;
+    border-radius: 12px;
+    background: var(--surface-inset);
+    border: 1px solid var(--line-soft);
+    padding: 0 7px 0 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .dock-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    min-width: 0;
+  }
+  .dock-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dock-tray-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--surface-screen);
+    border: 1px solid var(--line-mid);
+    color: var(--ink-1);
+    font-weight: 700;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+  .dock-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .empty-state {
+    flex: 1;
+    border-radius: 12px;
+    background: var(--surface-screen);
+    border: 1px dashed var(--line-mid);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: var(--ink-2);
+    font-size: 12.5px;
+  }
+
+  .svg-ic {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  .svg-ic.sm { width: 12.5px; height: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="device" id="app"></div>
+
+<script>
+const ICONS = {
+  codex: `<svg class="svg-ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5M12.8 8.8l-1.6 6.4"/></svg>`,
+  refresh: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></svg>`,
+  switch: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M7 10l-3 3 3 3M4 13h13M17 14l3-3-3-3M20 11H7"/></svg>`,
+  edit: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  trash: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`,
+  plus: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
+  grip: `<svg class="svg-ic sm" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.25" fill="currentColor" stroke="none"/></svg>`,
+  shield: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3Z"/><path d="M9.5 12.2l1.8 1.8 3.4-3.6"/></svg>`,
+  bolt: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`,
+  open: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-9 9M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>`,
+  link: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/></svg>`,
+  pin: `<svg class="svg-ic sm" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1h.5a.5.5 0 0 0 0-1h-9a.5.5 0 0 0 0 1H8a1 1 0 0 1 1 1Z"/></svg>`
+};
+
+const ui = {
+  tab: 'overview',
+  snapshot: null,
+  launchAtLogin: false,
+  pinned: false,
+  bridgeError: null,
+  syncedAt: '--:--',
+  pendingRefresh: false,
+  switchingId: null,
+  confirmSwitchId: null,
+  confirmRemoveId: null,
+  editingNoteId: null,
+  noteDraft: '',
+  dragSourceId: null,
+  dragOverId: null,
+  clientReqSeq: 1,
+  pendingHostIds: new Map()
+};
+
+function postBridge(obj) {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage(obj);
+  }
+}
+
+function sendHostCommand(payload, meta) {
+  const clientReqId = ++ui.clientReqSeq;
+  if (meta) ui.pendingHostIds.set('c:' + clientReqId, meta);
+  postBridge({ action: 'hostCommand', clientReqId, payload });
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function formatClock(dateObj) {
+  return pad2(dateObj.getHours()) + ':' + pad2(dateObj.getMinutes());
+}
+
+function formatReset(iso, isWeekly) {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '--';
+  if (!isWeekly) {
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return sameDay ? (formatClock(d) + ' 复位') : (pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + formatClock(d));
+  }
+  return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + formatClock(d);
+}
+
+function formatDateShort(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate());
+}
+
+function getCodexAccounts() {
+  if (!ui.snapshot || !Array.isArray(ui.snapshot.accounts)) return [];
+  return ui.snapshot.accounts.filter(row => {
+    const prov = row && row.profile && row.profile.provider;
+    return !prov || prov === 'codex';
+  });
+}
+
+function getPlanMeta(row) {
+  const sv = row.subscriptionView;
+  const raw = (sv && sv.planType ? String(sv.planType) : '').toLowerCase();
+  if (raw === 'plus') return { cls: 'plus', label: 'PLUS', renew: sv.activeUntil ? ((sv.autoRenew === 'yes' ? '自动续费 · ' : '到期 · ') + formatDateShort(sv.activeUntil)) : 'Plus 订阅' };
+  if (raw === 'pro') return { cls: 'pro', label: 'PRO', renew: sv.activeUntil ? ('自动续费 · ' + formatDateShort(sv.activeUntil)) : 'Pro 订阅' };
+  if (raw === 'team' || raw === 'business') return { cls: 'plus', label: raw.toUpperCase(), renew: '团队订阅' };
+  if (raw === 'go') return { cls: 'go', label: 'GO', renew: sv && sv.isActive ? 'Go 有效' : '未订阅续费' };
+  return { cls: 'free', label: raw ? raw.toUpperCase() : 'FREE', renew: '免费方案' };
+}
+
+function getDisplayName(row) {
+  const p = row.profile || {};
+  if (p.note && p.note.trim()) return p.note.trim();
+  if (p.displayName && p.displayName.trim()) return p.displayName.trim();
+  return row.title || p.email || 'Codex 账号';
+}
+
+function getEmail(row) {
+  const p = row.profile || {};
+  return p.email || row.title || '';
+}
+
+function renderHeader() {
+  const s = ui.snapshot;
+  const hasErr = Boolean(ui.bridgeError || (s && s.error));
+  const isBusy = ui.pendingRefresh || Boolean(ui.switchingId) || Boolean(s && (s.isMutating || s.isAddingAccount));
+  const dotCls = hasErr ? 'err' : (isBusy ? 'busy' : '');
+  const tabs = [
+    { id: 'overview', label: '总览' },
+    { id: 'accounts', label: '账号' },
+    { id: 'settings', label: '设置' }
+  ];
+  return `
+    <header class="device-head" id="dragHeader">
+      <div class="brand-lockup">
+        <span class="brand-mark">${ICONS.codex}</span>
+        <div class="brand-text">
+          <div class="brand-name">CODEX SWITCHER</div>
+          <div class="brand-led-row">
+            <span class="led-dot ${dotCls}"></span>
+            <span>CODEX ONLY · ${esc(ui.syncedAt)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="nav-rail">
+        ${tabs.map(t => `<button class="nav-tab ${ui.tab === t.id ? 'is-active' : ''}" data-nav="${t.id}">${t.label}</button>`).join('')}
+      </div>
+    </header>
+  `;
+}
+
+function renderErrorBanner() {
+  const hostErr = ui.snapshot && ui.snapshot.error;
+  const msg = ui.bridgeError || hostErr;
+  if (!msg) return '';
+  return `
+    <div class="error-banner">
+      <span>${esc(msg)}</span>
+      <button class="error-close" data-action="${ui.bridgeError ? 'reconnect' : 'dismissError'}">${ui.bridgeError ? '重连' : '关闭'}</button>
+    </div>
+  `;
+}
+
+function renderOverview() {
+  const accounts = getCodexAccounts();
+  if (!ui.snapshot) {
+    return `<div class="device-stage"><div class="empty-state">正在连接 SwitcherHost 核心…</div></div>`;
+  }
+  if (accounts.length === 0) {
+    return `
+      <div class="device-stage">
+        <div class="empty-state">
+          <div>尚未登记 Codex 账号</div>
+          <button class="keybox primary" data-nav="accounts"><span class="cap">${ICONS.plus} 前往添加账号</span></button>
+        </div>
+      </div>
+    `;
+  }
+
+  const activeId = ui.snapshot.activeAccountID;
+  const active = accounts.find(a => a.profile && a.profile.id === activeId) || accounts[0];
+  const standbys = accounts.filter(a => a !== active);
+  const settings = ui.snapshot.settings || {};
+  const show5h = settings.showsFiveHourUsage !== false;
+  const plan = getPlanMeta(active);
+  const u = active.usage || {};
+  const pct5 = typeof u.fiveHourRemainingPercent === 'number' ? u.fiveHourRemainingPercent : null;
+  const pctWk = typeof u.remainingPercent === 'number' ? u.remainingPercent : null;
+
+  return `
+    <div class="device-stage">
+      <section class="hero-screen">
+        <div class="hero-top">
+          <div class="acct-ident">
+            <div class="avatar-chip">${esc(active.initials || 'C')}</div>
+            <div class="acct-meta">
+              <div class="acct-name-row">
+                <span class="acct-name">${esc(getDisplayName(active))}</span>
+                <span class="plan-tag ${plan.cls}">${esc(plan.label)}</span>
+              </div>
+              <div class="acct-email">${esc(getEmail(active))}</div>
+            </div>
+          </div>
+          <span class="active-pill"><span class="led-dot"></span>当前</span>
+        </div>
+
+        <div class="meters">
+          ${show5h ? `
+            <div class="meter-row">
+              <div class="meter-head">
+                <span class="meter-label">5 小时窗口 <span class="meter-sub">${esc(formatReset(u.fiveHourResetsAt, false))}</span></span>
+                <span class="meter-val">${pct5 !== null ? pct5 : '--'}<span class="unit">%</span></span>
+              </div>
+              <div class="meter-track"><div class="meter-fill ${pct5 !== null && pct5 <= 25 ? 'low' : ''}" style="width:${pct5 !== null ? Math.max(0, Math.min(100, pct5)) : 0}%"></div></div>
+            </div>
+          ` : ''}
+          <div class="meter-row">
+            <div class="meter-head">
+              <span class="meter-label">每周窗口 <span class="meter-sub">${esc(formatReset(u.resetsAt, true))}</span></span>
+              <span class="meter-val">${pctWk !== null ? pctWk : '--'}<span class="unit">%</span></span>
+            </div>
+            <div class="meter-track"><div class="meter-fill weekly ${pctWk !== null && pctWk <= 20 ? 'low' : ''}" style="width:${pctWk !== null ? Math.max(0, Math.min(100, pctWk)) : 0}%"></div></div>
+          </div>
+        </div>
+
+        <div class="hero-foot">
+          <div class="status-strip">
+            <span class="status-chip">${ICONS.bolt} 自动重置${settings.autoResetEnabled ? '开' : '关'}</span>
+            <span>${esc(plan.renew)}</span>
+          </div>
+          <button class="keybox subtle" data-action="refresh" ${ui.pendingRefresh ? 'disabled' : ''}>
+            <span class="cap">${ICONS.refresh}${ui.pendingRefresh ? '同步中…' : '刷新'}</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="section-bar">
+        <span class="section-title">备用账号 · ${standbys.length}</span>
+        <span class="section-hint">${standbys.length ? '点击一键切号' : '可在账号页添加更多'}</span>
+      </div>
+
+      <div class="scroll-area">
+        ${standbys.map(row => {
+          const rid = row.profile.id;
+          const rPlan = getPlanMeta(row);
+          const ru = row.usage || {};
+          const r5 = typeof ru.fiveHourRemainingPercent === 'number' ? ru.fiveHourRemainingPercent : null;
+          const rWk = typeof ru.remainingPercent === 'number' ? ru.remainingPercent : null;
+          const isSwitching = ui.switchingId === rid;
+          const isConfirm = ui.confirmSwitchId === rid;
+          return `
+            <article class="standby-card">
+              <div class="standby-top">
+                <div class="acct-ident">
+                  <div class="avatar-chip standby">${esc(row.initials || 'C')}</div>
+                  <div class="acct-meta">
+                    <div class="acct-name-row">
+                      <span class="acct-name" style="font-size:13px">${esc(getDisplayName(row))}</span>
+                      <span class="plan-tag ${rPlan.cls}">${esc(rPlan.label)}</span>
+                    </div>
+                    <div class="acct-email">${esc(getEmail(row))}</div>
+                  </div>
+                </div>
+                <button class="keybox primary" data-ask-switch="${esc(rid)}" ${ui.switchingId || ui.snapshot.isMutating ? 'disabled' : ''}>
+                  <span class="cap" style="height:29px;padding:0 10px;">${ICONS.switch}${isSwitching ? '切换中…' : '切换'}</span>
+                </button>
+              </div>
+              ${isConfirm ? `
+                <div class="inline-confirm">
+                  <span>切换将短暂重启 Codex 桌面端</span>
+                  <div class="inline-confirm-btns">
+                    <button class="keybox subtle" data-cancel-confirm="1"><span class="cap">取消</span></button>
+                    <button class="keybox primary" data-confirm-switch="${esc(rid)}"><span class="cap" style="height:27px;padding:0 9px;font-size:11.5px">确认切换</span></button>
+                  </div>
+                </div>
+              ` : `
+                <div class="compact-meters">
+                  <div class="compact-meter">
+                    <div class="compact-meter-top">
+                      <span class="compact-meter-label">5 小时</span>
+                      <span class="compact-meter-val">${r5 !== null ? r5 + '%' : '--'}</span>
+                    </div>
+                    <div class="compact-track"><div class="meter-fill ${r5 !== null && r5 <= 25 ? 'low' : ''}" style="width:${r5 !== null ? Math.max(0, Math.min(100, r5)) : 0}%"></div></div>
+                    <div class="compact-reset">${esc(formatReset(ru.fiveHourResetsAt, false))}</div>
+                  </div>
+                  <div class="compact-meter">
+                    <div class="compact-meter-top">
+                      <span class="compact-meter-label">每周</span>
+                      <span class="compact-meter-val">${rWk !== null ? rWk + '%' : '--'}</span>
+                    </div>
+                    <div class="compact-track"><div class="meter-fill weekly" style="width:${rWk !== null ? Math.max(0, Math.min(100, rWk)) : 0}%"></div></div>
+                    <div class="compact-reset">${esc(formatReset(ru.resetsAt, true))}</div>
+                  </div>
+                </div>
+              `}
+            </article>
+          `;
+        }).join('')}
+
+        <div class="sub-summary">
+          <span>当前共监控 <strong>${accounts.length}</strong> 个 Codex 账号</span>
+          <span style="font-family:var(--font-mono)">${settings.statusBarUsageWindow === 'weekly' ? '7 天优先' : '5h 优先'} · 无 Antigravity</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAccounts() {
+  const accounts = getCodexAccounts();
+  const activeId = ui.snapshot ? ui.snapshot.activeAccountID : '';
+  const isAdding = Boolean(ui.snapshot && ui.snapshot.isAddingAccount);
+
+  return `
+    <div class="device-stage">
+      <div class="section-bar">
+        <span class="section-title">CODEX 账号列表 · ${accounts.length}</span>
+        <span class="section-hint">拖动左侧握柄排序</span>
+      </div>
+
+      <div class="scroll-area">
+        <section class="accounts-panel">
+          ${accounts.map(row => {
+            const rid = row.profile.id;
+            const isActive = rid === activeId;
+            const rPlan = getPlanMeta(row);
+            const isEditing = ui.editingNoteId === rid;
+            const isConfirmRemove = ui.confirmRemoveId === rid;
+            const dragCls = (ui.dragSourceId === rid ? ' is-dragging' : '') + (ui.dragOverId === rid && ui.dragSourceId !== rid ? ' is-drag-over' : '');
+            return `
+              <div class="acct-row-wrap${dragCls}" draggable="true" data-acct-id="${esc(rid)}">
+                <div class="acct-row">
+                  <span class="drag-grip" title="拖动调整顺序">${ICONS.grip}</span>
+                  <div class="avatar-chip ${isActive ? '' : 'standby'}" style="width:29px;height:29px;border-radius:8px;font-size:12px">${esc(row.initials || 'C')}</div>
+                  <div class="acct-row-info">
+                    <div class="acct-name-row">
+                      <span class="acct-name" style="font-size:13px">${esc(getDisplayName(row))}</span>
+                      <span class="plan-tag ${rPlan.cls}">${esc(rPlan.label)}</span>
+                    </div>
+                    <div class="acct-row-sub">${esc(getEmail(row))}</div>
+                  </div>
+                  <div class="acct-row-actions">
+                    <button class="keybox icon-only" title="编辑备注" data-edit-note="${esc(rid)}">
+                      <span class="cap">${ICONS.edit}</span>
+                    </button>
+                    ${isActive
+                      ? `<span class="current-lock">当前</span>`
+                      : `<button class="keybox icon-only danger" title="移除账号" data-ask-remove="${esc(rid)}"><span class="cap">${ICONS.trash}</span></button>`
+                    }
+                  </div>
+                </div>
+                ${isEditing ? `
+                  <div class="inline-edit-row">
+                    <input class="note-input" id="noteInput" type="text" placeholder="输入备注名（留空恢复默认）" value="${esc(ui.noteDraft)}" />
+                    <button class="keybox primary" data-save-note="${esc(rid)}"><span class="cap" style="height:29px;padding:0 10px;font-size:11.5px">保存</span></button>
+                    <button class="keybox subtle" data-cancel-note="1"><span class="cap" style="height:29px">取消</span></button>
+                  </div>
+                ` : ''}
+                ${isConfirmRemove ? `
+                  <div style="padding:0 11px 10px 11px">
+                    <div class="inline-confirm danger">
+                      <span>确认从列表移除此账号？</span>
+                      <div class="inline-confirm-btns">
+                        <button class="keybox subtle" data-cancel-confirm="1"><span class="cap">取消</span></button>
+                        <button class="keybox danger-solid" data-confirm-remove="${esc(rid)}"><span class="cap" style="height:27px;padding:0 9px;font-size:11.5px">确认移除</span></button>
+                      </div>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </section>
+
+        ${isAdding ? `
+          <div class="adding-banner">
+            <span>正在等待浏览器完成 Codex 登录…</span>
+            <button class="keybox subtle" data-action="cancelAdd"><span class="cap">取消</span></button>
+          </div>
+        ` : `
+          <div class="actions-stack">
+            <button class="keybox primary block" data-action="addCodex">
+              <span class="cap">${ICONS.plus} 添加 Codex 账号</span>
+            </button>
+            <button class="keybox block" data-action="registerCurrent">
+              <span class="cap">${ICONS.link} 登记当前登录的 Codex 账号</span>
+            </button>
+            <div class="action-card-hint">打开浏览器完成 OAuth 授权后，自动归档至独立凭据槽。</div>
+          </div>
+        `}
+
+        <div class="isolation-note">
+          ${ICONS.shield}
+          <div>
+            <strong>纯 Codex 隔离模式已生效</strong><br />
+            已彻底移除 Antigravity 分区与自动扫描，本机 Antigravity 凭据保持原样不受干扰。
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettings() {
+  const s = (ui.snapshot && ui.snapshot.settings) || {};
+  const win = s.statusBarUsageWindow === 'weekly' ? 'weekly' : 'fiveHour';
+  const show5h = s.showsFiveHourUsage !== false;
+  const showPct = s.showsMenuBarPercentage !== false;
+  const autoReset = Boolean(s.autoResetEnabled);
+  const lowVal = s.lowUsageThreshold == null ? 'off' : String(s.lowUsageThreshold);
+
+  return `
+    <div class="device-stage">
+      <div class="scroll-area" style="gap:9px">
+        <div class="section-bar">
+          <span class="section-title">托盘与显示</span>
+          <span class="section-hint">即时生效</span>
+        </div>
+        <section class="settings-group">
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">托盘显示窗口</div>
+              <div class="setting-desc">控制任务栏图标数值来源</div>
+            </div>
+            <div class="mini-seg">
+              <button class="mini-seg-item ${win === 'fiveHour' ? 'active' : ''}" data-setting-win="fiveHour">5 小时</button>
+              <button class="mini-seg-item ${win === 'weekly' ? 'active' : ''}" data-setting-win="weekly">每周</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">显示 5 小时额度条</div>
+            </div>
+            <button class="toggle-btn ${show5h ? 'is-on' : ''}" data-toggle-setting="fiveHour" data-next="${!show5h}"><span class="toggle-knob"></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">托盘栏显示百分比</div>
+            </div>
+            <button class="toggle-btn ${showPct ? 'is-on' : ''}" data-toggle-setting="percentage" data-next="${!showPct}"><span class="toggle-knob"></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">开机自动启动</div>
+              <div class="setting-desc">随 Windows 静默驻留托盘</div>
+            </div>
+            <button class="toggle-btn ${ui.launchAtLogin ? 'is-on' : ''}" data-toggle-login="${!ui.launchAtLogin}"><span class="toggle-knob"></span></button>
+          </div>
+        </section>
+
+        <div class="section-bar">
+          <span class="section-title">自动化与提醒</span>
+          <span class="section-hint">SwitcherHost</span>
+        </div>
+        <section class="settings-group">
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">自动重置额度</div>
+              <div class="setting-desc">检查点自动触发续期并记入日志</div>
+            </div>
+            <button class="toggle-btn ${autoReset ? 'is-on' : ''}" data-toggle-setting="autoReset" data-next="${!autoReset}"><span class="toggle-knob"></span></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">低额度提醒阈值</div>
+            </div>
+            <div class="mini-seg">
+              <button class="mini-seg-item ${lowVal === 'off' ? 'active' : ''}" data-setting-low="off">关</button>
+              <button class="mini-seg-item ${lowVal === '15' ? 'active' : ''}" data-setting-low="15">15%</button>
+              <button class="mini-seg-item ${lowVal === '20' ? 'active' : ''}" data-setting-low="20">20%</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">重置运行日志</div>
+              <div class="setting-desc">auto-reset.jsonl</div>
+            </div>
+            <button class="keybox subtle" data-action="openResetLog">
+              <span class="cap">${ICONS.open}打开</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
+function renderDock() {
+  const accounts = getCodexAccounts();
+  const activeId = ui.snapshot ? ui.snapshot.activeAccountID : '';
+  const active = accounts.find(a => a.profile && a.profile.id === activeId) || accounts[0];
+  const winMode = ui.snapshot && ui.snapshot.activeUsageWindow === 'weekly' ? 'WK' : '5H';
+  const pct = ui.snapshot && typeof ui.snapshot.activeRemainingPercent === 'number'
+    ? (ui.snapshot.activeRemainingPercent + '%')
+    : '--';
+  const activeLabel = active ? getDisplayName(active) : 'Codex';
+
+  return `
+    <footer class="device-dock">
+      <div class="dock-meta">
+        <span class="dock-tray-pill">${winMode} ${pct}</span>
+        <span class="dock-name">${esc(activeLabel)}</span>
+      </div>
+      <div class="dock-actions">
+        <button class="keybox icon-only ${ui.pinned ? 'is-pinned' : ''}" title="${ui.pinned ? '取消置顶固定' : '固定窗口不自动收起'}" data-action="togglePin">
+          <span class="cap" style="height:27px;width:27px">${ICONS.pin}</span>
+        </button>
+        <button class="keybox subtle" data-action="openCodex">
+          <span class="cap">${ICONS.open}打开 Codex</span>
+        </button>
+      </div>
+    </footer>
+  `;
+}
+
+function render() {
+  const body = ui.tab === 'overview'
+    ? renderOverview()
+    : ui.tab === 'accounts'
+      ? renderAccounts()
+      : renderSettings();
+
+  document.getElementById('app').innerHTML =
+    renderHeader() +
+    renderErrorBanner() +
+    body +
+    renderDock();
+
+  if (ui.editingNoteId) {
+    const inp = document.getElementById('noteInput');
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    }
+  }
+}
+
+/* Native Host Message Listener */
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.kind === 'snapshot' && msg.state) {
+      ui.snapshot = msg.state;
+      ui.bridgeError = null;
+      ui.syncedAt = formatClock(new Date());
+      render();
+      return;
+    }
+    if (msg.kind === 'hostMeta') {
+      ui.launchAtLogin = Boolean(msg.launchAtLogin);
+      ui.pinned = Boolean(msg.pinned);
+      render();
+      return;
+    }
+    if (msg.kind === 'bridgeError') {
+      ui.bridgeError = msg.error || '连接异常';
+      ui.pendingRefresh = false;
+      ui.switchingId = null;
+      render();
+      return;
+    }
+    if (msg.kind === 'commandDispatched') {
+      const meta = ui.pendingHostIds.get('c:' + msg.clientReqId);
+      if (meta) {
+        ui.pendingHostIds.delete('c:' + msg.clientReqId);
+        ui.pendingHostIds.set('h:' + msg.hostId, meta);
+      }
+      return;
+    }
+    if (msg.kind === 'completed') {
+      const meta = ui.pendingHostIds.get('h:' + msg.id);
+      if (meta) {
+        ui.pendingHostIds.delete('h:' + msg.id);
+        if (meta.type === 'refresh') ui.pendingRefresh = false;
+        if (meta.type === 'switch') ui.switchingId = null;
+      }
+      if (msg.error) {
+        ui.bridgeError = msg.error;
+      }
+      render();
+    }
+  });
+}
+
+/* Window dragging on top bar */
+document.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  if (e.target.closest('#dragHeader') && !e.target.closest('.nav-rail')) {
+    postBridge({ action: 'dragWindow' });
+  }
+});
+
+/* Click delegation */
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) {
+    ui.tab = nav.dataset.nav;
+    ui.confirmSwitchId = null;
+    ui.confirmRemoveId = null;
+    ui.editingNoteId = null;
+    render();
+    return;
+  }
+
+  const askSwitch = e.target.closest('[data-ask-switch]');
+  if (askSwitch) {
+    ui.confirmSwitchId = askSwitch.dataset.askSwitch;
+    render();
+    return;
+  }
+
+  const confirmSwitch = e.target.closest('[data-confirm-switch]');
+  if (confirmSwitch) {
+    const id = confirmSwitch.dataset.confirmSwitch;
+    ui.confirmSwitchId = null;
+    ui.switchingId = id;
+    render();
+    sendHostCommand({ command: 'switch', accountID: id }, { type: 'switch', id });
+    return;
+  }
+
+  const cancelConfirm = e.target.closest('[data-cancel-confirm]');
+  if (cancelConfirm) {
+    ui.confirmSwitchId = null;
+    ui.confirmRemoveId = null;
+    render();
+    return;
+  }
+
+  const editNote = e.target.closest('[data-edit-note]');
+  if (editNote) {
+    const id = editNote.dataset.editNote;
+    const row = getCodexAccounts().find(a => a.profile.id === id);
+    ui.editingNoteId = id;
+    ui.noteDraft = (row && row.profile && row.profile.note) ? row.profile.note : '';
+    ui.confirmRemoveId = null;
+    render();
+    return;
+  }
+
+  const cancelNote = e.target.closest('[data-cancel-note]');
+  if (cancelNote) {
+    ui.editingNoteId = null;
+    render();
+    return;
+  }
+
+  const saveNote = e.target.closest('[data-save-note]');
+  if (saveNote) {
+    const id = saveNote.dataset.saveNote;
+    const inp = document.getElementById('noteInput');
+    const note = inp ? inp.value.trim() : '';
+    ui.editingNoteId = null;
+    render();
+    sendHostCommand({ command: 'setAccountNote', accountID: id, note });
+    return;
+  }
+
+  const askRemove = e.target.closest('[data-ask-remove]');
+  if (askRemove) {
+    ui.confirmRemoveId = askRemove.dataset.askRemove;
+    ui.editingNoteId = null;
+    render();
+    return;
+  }
+
+  const confirmRemove = e.target.closest('[data-confirm-remove]');
+  if (confirmRemove) {
+    const id = confirmRemove.dataset.confirmRemove;
+    ui.confirmRemoveId = null;
+    render();
+    sendHostCommand({ command: 'remove', accountID: id });
+    return;
+  }
+
+  const toggleSetting = e.target.closest('[data-toggle-setting]');
+  if (toggleSetting) {
+    const cmd = toggleSetting.dataset.toggleSetting;
+    const next = toggleSetting.dataset.next === 'true';
+    sendHostCommand({ command: cmd, value: next });
+    return;
+  }
+
+  const toggleLogin = e.target.closest('[data-toggle-login]');
+  if (toggleLogin) {
+    const next = toggleLogin.dataset.toggleLogin === 'true';
+    postBridge({ action: 'setLaunchAtLogin', value: next });
+    return;
+  }
+
+  const setWin = e.target.closest('[data-setting-win]');
+  if (setWin) {
+    // SwitcherHost reads statusBarUsageWindow value from the "language" field
+    sendHostCommand({ command: 'statusBarUsageWindow', language: setWin.dataset.settingWin });
+    return;
+  }
+
+  const setLow = e.target.closest('[data-setting-low]');
+  if (setLow) {
+    const raw = setLow.dataset.settingLow;
+    sendHostCommand({ command: 'lowUsageThreshold', lowUsageThreshold: raw === 'off' ? null : Number(raw) });
+    return;
+  }
+
+  const act = e.target.closest('[data-action]');
+  if (act) {
+    const name = act.dataset.action;
+    if (name === 'refresh') {
+      ui.pendingRefresh = true;
+      render();
+      sendHostCommand({ command: 'refresh' }, { type: 'refresh' });
+    } else if (name === 'addCodex') {
+      sendHostCommand({ command: 'add', provider: 'codex' });
+    } else if (name === 'cancelAdd') {
+      sendHostCommand({ command: 'cancelAdd' });
+    } else if (name === 'registerCurrent') {
+      sendHostCommand({ command: 'register' });
+    } else if (name === 'dismissError') {
+      sendHostCommand({ command: 'dismissError' });
+    } else if (name === 'reconnect') {
+      ui.bridgeError = null;
+      render();
+      postBridge({ action: 'reconnectHost' });
+    } else if (name === 'openCodex') {
+      postBridge({ action: 'openCodex' });
+    } else if (name === 'openResetLog') {
+      postBridge({ action: 'openResetLog' });
+    } else if (name === 'togglePin') {
+      postBridge({ action: 'togglePin' });
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (ui.editingNoteId) {
+    if (e.key === 'Enter') {
+      const inp = document.getElementById('noteInput');
+      const id = ui.editingNoteId;
+      const note = inp ? inp.value.trim() : '';
+      ui.editingNoteId = null;
+      render();
+      sendHostCommand({ command: 'setAccountNote', accountID: id, note });
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      ui.editingNoteId = null;
+      render();
+    }
+  }
+});
+
+/* Drag & drop reorder for Codex accounts */
+document.addEventListener('dragstart', (e) => {
+  const wrap = e.target.closest('.acct-row-wrap');
+  if (!wrap) return;
+  ui.dragSourceId = wrap.dataset.acctId;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', ui.dragSourceId);
+  wrap.classList.add('is-dragging');
+});
+
+document.addEventListener('dragover', (e) => {
+  const wrap = e.target.closest('.acct-row-wrap');
+  if (!wrap || !ui.dragSourceId) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const targetId = wrap.dataset.acctId;
+  if (ui.dragOverId !== targetId) {
+    ui.dragOverId = targetId;
+    document.querySelectorAll('.acct-row-wrap').forEach(el => {
+      el.classList.toggle('is-drag-over', el.dataset.acctId === targetId && targetId !== ui.dragSourceId);
+    });
+  }
+});
+
+document.addEventListener('drop', (e) => {
+  const wrap = e.target.closest('.acct-row-wrap');
+  if (!wrap || !ui.dragSourceId) return;
+  e.preventDefault();
+  const src = ui.dragSourceId;
+  const dst = wrap.dataset.acctId;
+  ui.dragSourceId = null;
+  ui.dragOverId = null;
+  if (src && dst && src !== dst) {
+    sendHostCommand({ command: 'move', accountID: src, targetAccountID: dst });
+  }
+  render();
+});
+
+document.addEventListener('dragend', () => {
+  ui.dragSourceId = null;
+  ui.dragOverId = null;
+  render();
+});
+
+render();
+postBridge({ action: 'ready' });
+</script>
+</body>
+</html>

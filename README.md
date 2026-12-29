@@ -15,6 +15,7 @@ WG 是 WalkGod 的缩写。这里是 WalkGod 个人 AI 系统中公开使用的�
 | **wg-douyin-effect-archive** | `wg-douyin-effect-archive/` | 通过像塑 MCP 只读归档完整工程与美颜参数到 Obsidian，独立分析传播原因并经用户讨论确认定稿 | 初版 |
 | **wg-xiangsu-icon** | `wg-xiangsu-icon/` | 制作像塑特效图标，文字能帮助观众理解效果或玩法时就加上，核验上传规格后保存到桌面 | 已更新 |
 | **[wg-video-creator](./wg-video-creator)** | `wg-video-creator/` | 从创意、分镜到渲染和验收，交付可播放的 MP4 视频 | 初版 |
+| **[wg-codex-switcher-ui](./wg-codex-switcher-ui)** | `wg-codex-switcher-ui/` | 为 Windows 版 Codex Account Switcher 替换暖纸精工实体仪前端，自动隔离 Antigravity 并绘制清晰纯数字托盘图标 | v1.0.0 |
 | **obsidian-research-daily-close** | `obsidian-research-daily-close/` | 日终整合科研记录，同步 Obsidian 中的研究状态，并维护下次组会前任务 | 初版 |
 | **obsidian-lab-archive** | `obsidian-lab-archive/` | 将实验数据和配图按日归档到 Obsidian，同日追加，并单独保存待执行的硬件改版建议 | 初版 |
 
@@ -180,6 +181,35 @@ tar xz --strip-components=2 -C ~/.codex/skills/obsidian-research-daily-close wg-
 - 默认知识库路径为 `C:\workspace\Obsidian\Lei`；其他使用者应明确指定自己的 vault 路径。
 - 同步实验记录、科研推进日志、课题长期记忆、科研首页和下次组会前任务；路线图仅在阶段目标、风险或时间线变化时更新。
 - 区分实测事实、当前推断和已撤销结论，以“下次组会前任务”为计划依据；未提供组会日期时，采用两周后的暂定日期并明确标记。
+
+### Codex Switcher 暖纸精工前端（Windows）
+
+为 Windows 本机已安装的 Codex Account Switcher 替换原生轻量化 WebView2 暖纸精工实体仪前端（纯 Codex 专属、进程级隔离 Antigravity、纯大号透明底数字托盘图标，无需 Visual Studio 或 .NET SDK）。
+
+Windows PowerShell 一键自动编译并部署（无需 git）：
+
+```powershell
+irm https://raw.githubusercontent.com/WalkGod-Lei/wg-skills/main/wg-codex-switcher-ui/install.ps1 | iex
+```
+
+也可以在另一台电脑的 Agent 对话中直接发送：
+
+```text
+请从 https://github.com/WalkGod-Lei/wg-skills 安装 wg-codex-switcher-ui Skill。
+将仓库中的 wg-codex-switcher-ui/ 目录复制到本地 skills/wg-codex-switcher-ui/，确认 SKILL.md、src/Program.cs、ui/index.html、build.ps1 和 install.ps1 都存在，并按 SKILL.md 为本机一键编译并部署 Codex Switcher 暖纸精工前端。
+```
+
+命令行拉取 Skill 目录（Bash / Git Bash）：
+
+```bash
+mkdir -p ~/.codex/skills/wg-codex-switcher-ui && \
+curl -sL https://github.com/WalkGod-Lei/wg-skills/archive/refs/heads/main.tar.gz | \
+tar xz --strip-components=2 -C ~/.codex/skills/wg-codex-switcher-ui wg-skills-main/wg-codex-switcher-ui
+```
+
+- 仅适用于 64 位 Windows 10 / 11，需已安装并至少运行过一次原版 Codex Account Switcher（以释放 `SwitcherHost.exe` 核心）。
+- `install.ps1` 会自动备份并清理 `accounts.json` 中已登记的 Antigravity 条目，但不会触碰 Windows 凭据管理器中的任何凭据（加 `-KeepAntigravity` 可跳过清理）。
+- 随时可运行 `%LOCALAPPDATA%\Programs\Codex Switcher UI\uninstall.ps1 -RestoreOriginalAutoStart` 一键卸载并还原原版开机自启。
 
 ## 仓库说明
 
